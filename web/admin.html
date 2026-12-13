@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin | Sampul Raya Custom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="./"><span class="logo">SR</span><span><b>Admin Pesanan</b><small>Sampul Raya Custom</small></span></a>
+    <nav id="adminNav" hidden>
+      <button class="btn sm ghost" id="refresh" type="button">Muat semula</button>
+      <button class="btn sm ghost" id="logout" type="button">Log keluar</button>
+    </nav>
+  </div>
+</header>
+<div id="demoBar" class="demo" hidden>Mod demo: pesanan dari browser ini sahaja. Kata laluan demo: demo1234</div>
+
+<main class="wrap">
+  <section id="login" class="login" hidden>
+    <h1>Log masuk admin</h1>
+    <form id="loginForm">
+      <label>Kata laluan <input type="password" name="pw" autocomplete="current-password" required></label>
+      <button class="btn">Log masuk</button>
+      <p id="loginErr" class="err-msg" hidden></p>
+    </form>
+    <p class="hint">Kata laluan ditetapkan dalam Google Sheet: menu Sampul Raya → Tetapkan kata laluan admin.</p>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="dash-head">
+      <h1>Pesanan</h1>
+      <p id="updated" class="hint"></p>
+    </div>
+    <div id="todo" class="todo"></div>
+    <div class="filters">
+      <div id="tabs" class="tabs" role="tablist"></div>
+      <input id="q" type="search" placeholder="Cari ID, nama, telefon…" aria-label="Cari pesanan">
+    </div>
+    <div class="scroll">
+      <table class="orders stack">
+        <thead><tr><th>ID</th><th>Tarikh</th><th>Pelanggan</th><th>Item</th><th>Jumlah</th><th>Resit</th><th>Draf</th><th>Status</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="none" class="empty" hidden>Tiada pesanan.</p>
+  </section>
+</main>
+
+<dialog id="detail" class="detail">
+  <div class="d-head">
+    <div><h2 id="dId"></h2><span id="dStatus" class="badge"></span></div>
+    <button class="x" id="dClose" aria-label="Tutup">×</button>
+  </div>
+  <div class="d-body">
+    <div class="d-col">
+      <section>
+        <h3>Pelanggan</h3>
+        <dl class="kv" id="dCust"></dl>
+        <div class="acts">
+          <a class="btn sm" id="dWa" target="_blank" rel="noopener">WhatsApp</a>
+          <button class="btn sm ghost" id="dCopy" type="button">Salin alamat pos</button>
+        </div>
+      </section>
+      <section>
+        <h3>Item</h3>
+        <ul id="dItems" class="d-items"></ul>
+        <div class="acts">
+          <a class="btn sm ghost" id="dFolder" target="_blank" rel="noopener">Folder gambar</a>
+          <a class="btn sm ghost" id="dReceipt" target="_blank" rel="noopener">Lihat resit</a>
+        </div>
+        <p id="dIncomplete" class="err-msg" hidden>Upload gambar pelanggan tidak lengkap.</p>
+      </section>
+      <section>
+        <h3>Sejarah</h3>
+        <ol id="dHist" class="hist"></ol>
+      </section>
+    </div>
+    <div class="d-col">
+      <section class="box">
+        <h3>Kemas kini</h3>
+        <div id="dNext" class="acts"></div>
+        <label>Status <select id="dSel"></select></label>
+        <label>No. tracking <input id="dTrack" maxlength="60" placeholder="Contoh: ER123456789MY"></label>
+        <label>Catatan dalaman <textarea id="dNote" rows="3" placeholder="Pelanggan tidak nampak catatan ini"></textarea></label>
+        <button class="btn" id="dSave" type="button">Simpan</button>
+        <p class="hint">Pelanggan menerima e-mel apabila status ditukar (jika ada e-mel).</p>
+        <p id="dMsg" class="ok-msg" hidden></p>
+      </section>
+      <section class="box">
+        <h3>Draf design</h3>
+        <div id="dProof" class="d-proof"></div>
+        <p id="dApproval"></p>
+        <label class="drop small-drop">
+          <input type="file" id="dProofFile" accept="image/jpeg,image/png">
+          <b>Upload draf baharu</b>
+          <span>JPG/PNG maks 4MB · status bertukar ke "Draf untuk semakan"</span>
+        </label>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<div id="busy" class="busy" hidden><div class="busy-box"><b id="busyMsg">Sedang diproses…</b><div class="prog"><i id="busyBar" style="width:60%"></i></div></div></div>
+
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>

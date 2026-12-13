@@ -212,7 +212,28 @@ Tekan `Ctrl + C` di terminal untuk berhenti. Padam baris ujian dalam Sheet selep
 
 ---
 
+## Halaman admin
+
+Urus pesanan dari telefon atau komputer tanpa membuka Sheet: **https://mustakimmamat.github.io/sampulraya/admin.html**
+
+Persediaan (sekali sahaja):
+1. Jalankan `npm run deploy` supaya backend mendapat fungsi admin.
+2. Buka Google Sheet dan muat semula (refresh) halaman.
+3. Pilih menu **Sampul Raya → Tetapkan kata laluan admin**. Gunakan sekurang-kurangnya 8 aksara. Kata laluan disimpan sebagai hash, bukan teks biasa.
+
+Di halaman admin anda boleh:
+- Lihat senarai **Perlu dibuat** (semak bayaran, belum bayar, pelanggan minta ubah, draf diluluskan, perlu dipos), tab mengikut status, dan carian.
+- Klik pesanan untuk melihat butiran, item, resit dan folder gambar.
+- Tukar status dengan satu klik. Pelanggan menerima e-mel secara automatik.
+- Isi **No. tracking** dan catatan dalaman.
+- **Upload draf design** terus dari halaman. Status bertukar kepada *Draf untuk semakan*, dan pelanggan boleh lulus atau minta ubah di laman Jejak.
+- Butang **WhatsApp** (mesej siap ditulis mengikut status) dan **Salin alamat pos**.
+
+Sesi log masuk tamat selepas 6 jam. Jika anda menukar kata laluan, semua sesi lain dilog keluar.
+
 ## Urusan harian pemilik kedai
+
+Semua langkah di bawah juga boleh dibuat di **halaman admin**. Cara melalui Sheet:
 
 1. **Pesanan baharu**: anda menerima e-mel. Gambar disusun dalam folder Drive (pautan dalam kolum *Folder gambar*) mengikut `Item 1 - A/01.jpg`. Untuk Kuih Raya dan Crossword, nama ada dalam nama fail dan tab **Item**.
 2. **Sahkan bayaran**: buka pautan dalam kolum *Resit*, kemudian tukar **Status** kepada **Bayaran disahkan**. Pelanggan menerima e-mel secara automatik.
@@ -253,6 +274,7 @@ web/                Laman web statik (tiada build)
   js/photo.js       Semakan gambar di browser
   js/app.js         Tempahan, troli, checkout, jejak
   js/chat.js        Chatbot
+  admin.html        Halaman admin (js/admin.js, css/admin.css)
 scripts/            setup / deploy / dev (pembantu clasp)
 .github/workflows/  Terbit laman ke GitHub Pages
 ```

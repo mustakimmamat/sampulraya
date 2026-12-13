@@ -43,6 +43,8 @@ function onOpen() {
     .addItem('Senarai model Gemini', 'listGeminiModels')
     .addItem('Hidup/matikan semakan gambar AI', 'menuPhotoToggle')
     .addItem('Uji sambungan AI', 'testAI')
+    .addSeparator()
+    .addItem('Tetapkan kata laluan admin', 'menuAdminPassword')
     .addToUi();
 }
 
@@ -284,31 +286,146 @@ var API = {
   checkPhoto: function (p) { return checkPhoto_(p); }
 };
 
-// =============================================================== STATUS TRIGGER
-function onStatusEdit(e) {
-  var sh = e.range.getSheet();
-  if (sh.getName() !== SH.ORDERS || e.range.getColumn() !== 3 || e.range.getRow() < 2) return;
-  var row = e.range.getRow();
-  var get = function (h) { return sh.getRange(row, ORDER_HEAD.indexOf(h) + 1).getValue(); };
-  var status = e.value;
-  if (!status) return;
-  var histCell = sh.getRange(row, ORDER_HEAD.indexOf('_history') + 1);
-  var hist = []; try { hist = JSON.parse(histCell.getValue() || '[]'); } catch (x) { }
+// =============================================================== STATUS (Sheet & halaman admin)
+var STATUS_MSG = {
+  'Bayaran disahkan': 'Bayaran anda telah disahkan. Kami akan mula mereka sampul anda.',
+  'Sedang direka': 'Sampul anda sedang direka.',
+  'Draf untuk semakan': 'Draf design sudah siap! Sila semak dan luluskan di halaman Jejak pesanan.',
+  'Dicetak': 'Draf diluluskan dan sampul anda sedang dicetak.',
+  'Dihantar': 'Sampul anda telah dihantar.',
+  'Dibatalkan': 'Pesanan anda telah dibatalkan. Hubungi kami jika ada pertanyaan.'
+};
+
+/** Log sejarah status & e-mel pelanggan. get(h) membaca kolum; setHistory(json) menyimpan sejarah. */
+function statusChanged_(status, get, setHistory) {
+  var hist = []; try { hist = JSON.parse(get('_history') || '[]'); } catch (x) { }
   hist.push({ s: status, t: new Date().toISOString() });
-  histCell.setValue(JSON.stringify(hist));
-  var em = get('E-mel'), s = settings_();
-  if (!em) return;
-  var msg = {
-    'Bayaran disahkan': 'Bayaran anda telah disahkan. Kami akan mula mereka sampul anda.',
-    'Sedang direka': 'Sampul anda sedang direka.',
-    'Draf untuk semakan': 'Draf design sudah siap! Sila semak dan luluskan di halaman Jejak pesanan.',
-    'Dicetak': 'Draf diluluskan dan sampul anda sedang dicetak.',
-    'Dihantar': 'Sampul anda telah dihantar.' + (get('No. tracking') ? ' No. tracking: ' + get('No. tracking') : ''),
-    'Dibatalkan': 'Pesanan anda telah dibatalkan. Hubungi kami jika ada pertanyaan.'
-  }[status];
-  if (msg) safeMail_(em, 'Kemas kini pesanan ' + get('ID') + ': ' + status,
+  setHistory(JSON.stringify(hist));
+  var em = get('E-mel'), msg = STATUS_MSG[status];
+  if (!em || !msg) return;
+  var s = settings_();
+  if (status === 'Dihantar' && get('No. tracking')) msg += ' No. tracking: ' + get('No. tracking');
+  safeMail_(em, 'Kemas kini pesanan ' + get('ID') + ': ' + status,
     'Salam ' + get('Nama') + ',\n\n' + msg + '\n\nJejak pesanan: ' + (s.url_laman ? s.url_laman + '#jejak' : 'halaman Jejak pesanan') + '\nID: ' + get('ID'));
 }
+
+function onStatusEdit(e) {
+  var sh = e.range.getSheet();
+  if (sh.getName() !== SH.ORDERS || e.range.getColumn() !== 3 || e.range.getRow() < 2 || !e.value) return;
+  var row = e.range.getRow();
+  var get = function (h) { return sh.getRange(row, ORDER_HEAD.indexOf(h) + 1).getValue(); };
+  statusChanged_(e.value, get, function (v) { sh.getRange(row, ORDER_HEAD.indexOf('_history') + 1).setValue(v); });
+}
+
+// =============================================================== ADMIN
+// Kata laluan ditetapkan melalui menu Sheet; disimpan sebagai hash dalam Script Properties.
+var ADMIN_TTL = 6 * 60 * 60; // sesi 6 jam
+
+function hash_(salt, pw) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8));
+}
+
+function menuAdminPassword() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Kata laluan halaman admin', 'Masukkan kata laluan baharu (sekurang-kurangnya 8 aksara).\nSemua sesi admin yang sedang log masuk akan tamat.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var pw = r.getResponseText();
+  if (pw.length < 8) return ui.alert('Terlalu pendek. Minimum 8 aksara.');
+  var salt = Utilities.getUuid();
+  var props = PropertiesService.getScriptProperties();
+  props.setProperties({ ADMIN_SALT: salt, ADMIN_HASH: hash_(salt, pw), ADMIN_EPOCH: String(Date.now()) });
+  ui.alert('Kata laluan admin disimpan. Log masuk di <url laman>/admin.html');
+}
+
+function adminAuth_(p) {
+  var t = str_(p.token);
+  var epoch = CacheService.getScriptCache().get('adm_' + t);
+  if (!t || !epoch || epoch !== prop_('ADMIN_EPOCH')) throw new Error('SESI_TAMAT');
+}
+
+function adminRow_(vals) {
+  var g = function (h) { return vals[ORDER_HEAD.indexOf(h)]; };
+  var items = []; try { items = JSON.parse(g('_items') || '[]'); } catch (e) { }
+  var hist = []; try { hist = JSON.parse(g('_history') || '[]'); } catch (e) { }
+  return {
+    id: g('ID'), created: g('Tarikh') instanceof Date ? g('Tarikh').toISOString() : String(g('Tarikh')), status: g('Status'),
+    name: g('Nama'), phone: String(g('Telefon')), email: g('E-mel'), address: g('Alamat'), postcode: String(g('Poskod')), state: g('Negeri'),
+    summary: g('Ringkasan item'), sub: g('Subtotal'), post: g('Postage'), total: g('Jumlah'),
+    receipt: g('Resit'), folder: g('Folder gambar'), proof: g('Proof (pautan fail Drive)'), approval: g('Kelulusan pelanggan'),
+    tracking: String(g('No. tracking') || ''), custNote: g('Catatan pelanggan'), note: g('Catatan dalaman'), complete: g('Lengkap upload') === 'YA',
+    items: items.map(function (x) { return { pakej: x.pakej, variant: x.variant, qty: x.qty, colors: x.colors, names: x.names, faces: x.faces, amount: x.amount }; }),
+    history: hist
+  };
+}
+
+var ADMIN = {
+  adminLogin: function (p) {
+    rateLimit_('login', 10);
+    var salt = prop_('ADMIN_SALT'), h = prop_('ADMIN_HASH');
+    if (!salt || !h) throw new Error('Kata laluan admin belum ditetapkan. Dalam Sheet: menu Sampul Raya > Tetapkan kata laluan admin.');
+    Utilities.sleep(400);
+    if (hash_(salt, String(p.password || '')) !== h) throw new Error('Kata laluan salah.');
+    var token = Utilities.getUuid() + Utilities.getUuid();
+    CacheService.getScriptCache().put('adm_' + token, prop_('ADMIN_EPOCH'), ADMIN_TTL);
+    return { token: token, statuses: STATUS };
+  },
+
+  adminList: function (p) {
+    adminAuth_(p);
+    var sh = sheet_(SH.ORDERS);
+    if (sh.getLastRow() < 2) return { orders: [] };
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, ORDER_HEAD.length).getValues();
+    var out = vals.filter(function (r) { return r[0]; }).map(adminRow_);
+    out.sort(function (a, b) { return a.created < b.created ? 1 : -1; });
+    return { orders: out.slice(0, 1000) };
+  },
+
+  adminUpdate: function (p) {
+    adminAuth_(p);
+    var o = order_(p.id);
+    if (!o) throw new Error('Pesanan tidak dijumpai.');
+    if (p.tracking != null) o.set('No. tracking', safe_(str_(p.tracking).slice(0, 60)));
+    if (p.note != null) o.set('Catatan dalaman', safe_(str_(p.note).slice(0, 1000)));
+    if (p.proof != null) o.set('Proof (pautan fail Drive)', safe_(str_(p.proof).slice(0, 300)));
+    if (p.clearApproval) o.set('Kelulusan pelanggan', '');
+    if (p.status && p.status !== o.get('Status')) {
+      if (STATUS.indexOf(p.status) < 0) throw new Error('Status tidak sah.');
+      o.set('Status', p.status);
+      statusChanged_(p.status, o.get, function (v) { o.set('_history', v); });
+    }
+    return { order: adminRow_(o.values()) };
+  },
+
+  adminUploadProof: function (p) {
+    adminAuth_(p);
+    var o = order_(p.id);
+    if (!o) throw new Error('Pesanan tidak dijumpai.');
+    if (['image/jpeg', 'image/png'].indexOf(p.mime) < 0) throw new Error('Draf mestilah JPG atau PNG.');
+    if (!p.data || p.data.length > 6 * 1024 * 1024) throw new Error('Draf maksimum 4MB.');
+    var name = 'DRAF ' + Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyyMMdd-HHmm') + (p.mime === 'image/png' ? '.png' : '.jpg');
+    var f = folderOf_(o).createFile(Utilities.newBlob(Utilities.base64Decode(p.data), p.mime, name));
+    o.set('Proof (pautan fail Drive)', f.getUrl());
+    o.set('Kelulusan pelanggan', '');
+    if (o.get('Status') !== 'Draf untuk semakan') {
+      o.set('Status', 'Draf untuk semakan');
+      statusChanged_('Draf untuk semakan', o.get, function (v) { o.set('_history', v); });
+    } else {
+      statusChanged_('Draf untuk semakan', o.get, function (v) { o.set('_history', v); }); // e-mel draf baharu
+    }
+    return { order: adminRow_(o.values()) };
+  },
+
+  adminProofImage: function (p) {
+    adminAuth_(p);
+    var o = order_(p.id);
+    var pid = o && driveId_(o.get('Proof (pautan fail Drive)'));
+    if (!pid) return null;
+    var blob = DriveApp.getFileById(pid).getBlob();
+    if (blob.getBytes().length > 5 * 1024 * 1024 || !/^image\//.test(blob.getContentType())) return null;
+    return { mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
+  }
+};
+Object.keys(ADMIN).forEach(function (k) { API[k] = ADMIN[k]; });
 
 // =============================================================== AI (Gemini atau Claude)
 // Script Properties:
@@ -610,6 +727,7 @@ function order_(id) {
   var vals = sh.getRange(row, 1, 1, ORDER_HEAD.length).getValues()[0];
   return {
     get: function (h) { return vals[ORDER_HEAD.indexOf(h)]; },
+    values: function () { return vals; },
     set: function (h, v) { var c = ORDER_HEAD.indexOf(h); vals[c] = v; sh.getRange(row, c + 1).setValue(v); }
   };
 }
