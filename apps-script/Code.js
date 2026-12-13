@@ -1,12 +1,10 @@
 /**
- * Backend Sampul Raya Custom: Google Sheet + Drive + Claude API.
+ * Backend Sampul Raya Custom: Google Sheet + Drive + AI (Gemini atau Claude).
  * Deploy sebagai Web App (Execute as: Me, Who has access: Anyone).
  * Panduan penuh: README.md dalam repo.
  *
- * Script Properties yang diperlukan:
- *   CLAUDE_API_KEY  : kunci API Claude (console.anthropic.com)
- * Pilihan:
- *   CLAUDE_MODEL    : model untuk chatbot & semakan gambar (lalai claude-opus-5-5)
+ * Deploy dengan clasp: lihat README.md (npm run setup / npm run deploy).
+ * Kunci AI ditetapkan melalui menu "Sampul Raya" dalam Sheet (disimpan dalam Script Properties).
  */
 
 var SH = { ORDERS: 'Pesanan', ITEMS: 'Item', PRICES: 'Harga', SETTINGS: 'Tetapan', FAQ: 'FAQ' };
@@ -38,7 +36,13 @@ var STATES = ['Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 'Pahang
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Sampul Raya')
     .addItem('1. Sediakan Sheet (sekali sahaja)', 'setup')
-    .addItem('Uji sambungan Claude API', 'testClaude')
+    .addSeparator()
+    .addItem('Tetapkan kunci Gemini (lalai)', 'menuGemini')
+    .addItem('Tetapkan kunci Claude', 'menuClaude')
+    .addItem('Tukar model AI', 'menuModel')
+    .addItem('Senarai model Gemini', 'listGeminiModels')
+    .addItem('Hidup/matikan semakan gambar AI', 'menuPhotoToggle')
+    .addItem('Uji sambungan AI', 'testAI')
     .addToUi();
 }
 
@@ -88,7 +92,7 @@ function setup() {
   // Trigger untuk log sejarah status & e-mel pelanggan
   var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'onStatusEdit'; });
   if (!has) ScriptApp.newTrigger('onStatusEdit').forSpreadsheet(ss).onEdit().create();
-  SpreadsheetApp.getUi().alert('Siap! Isi tab Tetapan (bank, WhatsApp, url_laman), kemudian Deploy > New deployment > Web app.');
+  SpreadsheetApp.getUi().alert('Siap! Seterusnya: isi tab Tetapan (bank, WhatsApp) dan tetapkan kunci AI melalui menu Sampul Raya.');
 }
 
 // =============================================================== WEB APP
@@ -118,6 +122,7 @@ var API = {
       prices: prices,
       postage: { semenanjung: num_(s.postage_semenanjung), sabahsarawak: num_(s.postage_sabahsarawak) },
       settings: pub,
+      ai: { chat: aiReady_(), photo: aiPhotoOn_() },
       faq: rows_(SH.FAQ).filter(function (r) { return r[0] && r[1]; }).map(function (r) { return [String(r[0]), String(r[1])]; })
     };
   },
@@ -305,24 +310,20 @@ function onStatusEdit(e) {
     'Salam ' + get('Nama') + ',\n\n' + msg + '\n\nJejak pesanan: ' + (s.url_laman ? s.url_laman + '#jejak' : 'halaman Jejak pesanan') + '\nID: ' + get('ID'));
 }
 
-// =============================================================== CLAUDE
-function claude_(body) {
-  var key = PropertiesService.getScriptProperties().getProperty('CLAUDE_API_KEY');
-  if (!key) throw new Error('CLAUDE_API_KEY belum ditetapkan.');
-  body.model = PropertiesService.getScriptProperties().getProperty('CLAUDE_MODEL') || 'claude-opus-5-5';
-  var headers = { 'x-api-key': key, 'anthropic-version': '2026-10-21' };
-  // Fallback automatik jika model utama menolak permintaan (hanya untuk model yang menyokongnya)
-  if (/^claude-(opus-5-5|sonnet-5-5|fable-5)/.test(body.model)) {
-    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
-    body.fallbacks = 'default';
-  }
-  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
-    method: 'post', contentType: 'application/json', headers: headers, payload: JSON.stringify(body), muteHttpExceptions: true
-  });
-  var code = res.getResponseCode(), out = JSON.parse(res.getContentText() || '{}');
-  if (code !== 200) throw new Error('Claude API ' + code + ': ' + (out.error && out.error.message || ''));
-  return out;
-}
+// =============================================================== AI (Gemini atau Claude)
+// Script Properties:
+//   AI_PROVIDER      gemini | claude          (lalai: gemini)
+//   GEMINI_API_KEY   kunci dari aistudio.google.com
+//   GEMINI_MODEL     lalai gemini-flash-latest
+//   CLAUDE_API_KEY   kunci dari console.anthropic.com
+//   CLAUDE_MODEL     lalai claude-opus-5-5
+//   AI_SEMAK_GAMBAR  YA | TIDAK                (lalai: TIDAK)
+var AI_DEFAULTS = { GEMINI_MODEL: 'gemini-flash-latest', CLAUDE_MODEL: 'claude-opus-5-5' };
+
+function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
+function aiProvider_() { return (prop_('AI_PROVIDER') || 'gemini').toLowerCase() === 'claude' ? 'claude' : 'gemini'; }
+function aiReady_() { return !!prop_(aiProvider_() === 'claude' ? 'CLAUDE_API_KEY' : 'GEMINI_API_KEY'); }
+function aiPhotoOn_() { return aiReady_() && prop_('AI_SEMAK_GAMBAR').toUpperCase() === 'YA'; }
 
 function rateLimit_(bucket, perMinute) {
   var c = CacheService.getScriptCache(), k = 'rl_' + bucket + '_' + Math.floor(Date.now() / 60000);
@@ -331,6 +332,15 @@ function rateLimit_(bucket, perMinute) {
   if (n > perMinute) throw new Error('Terlalu banyak permintaan. Cuba lagi sebentar.');
 }
 
+function fetchJson_(url, headers, body) {
+  var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', headers: headers, payload: JSON.stringify(body), muteHttpExceptions: true });
+  var code = res.getResponseCode(), out = {};
+  try { out = JSON.parse(res.getContentText() || '{}'); } catch (e) { }
+  if (code !== 200) throw new Error('API ' + code + ': ' + (out.error && out.error.message || res.getContentText().slice(0, 200)));
+  return out;
+}
+
+// ---------- maklumat kedai untuk chatbot ----------
 function knowledge_() {
   var cfg = API.getConfig();
   var lines = [];
@@ -363,73 +373,189 @@ function knowledge_() {
   ].join('\n');
 }
 
-function chat_(p) {
-  rateLimit_('chat', 40);
+var TOOL_DESC = 'Semak status pesanan pelanggan. Perlukan ID pesanan (contoh SR-270115-AB12) dan no. telefon yang digunakan semasa tempahan.';
+
+function semakPesanan_(orderId, phone) {
+  try {
+    var o = API.trackOrder({ orderId: orderId, phone: phone });
+    return JSON.stringify({ id: o.id, status: o.status, items: o.items, jumlah: o.totals.all, resit_diterima: o.receipt, tracking: o.tracking, kelulusan_draf: o.approval });
+  } catch (e) { return 'Ralat: ' + e.message; }
+}
+
+var PHOTO_PROMPT = 'Gambar ini dimuat naik oleh pelanggan untuk dicetak sebagai muka (dipotong bulat) pada sampul duit raya.\n' +
+  'Nilai dan pulangkan JSON {"verdict": ..., "reasons": [...]}:\n' +
+  '- "ditolak" jika: tiada muka manusia yang jelas; atau kandungan tidak sesuai (lucah, ganas, kebencian, logo/jenama berhak cipta sebagai subjek utama); atau gambar ialah screenshot dokumen/teks.\n' +
+  '- "amaran" jika: muka tidak penuh (terpotong, menoleh jauh, terlindung), terlalu jauh/kecil, kabur, terlalu gelap, atau warna kuat oren/kuning akibat filter.\n' +
+  '- "lulus" jika memenuhi syarat.\n' +
+  'Haiwan peliharaan dibenarkan sebagai subjek (amaran jika tidak jelas). "reasons": 0–3 sebab ringkas dalam Bahasa Melayu untuk pelanggan; kosong jika lulus.';
+
+function cleanMsgs_(p) {
   var msgs = (p.messages || []).slice(-12).map(function (m) {
     return { role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '').slice(0, 1000) };
   }).filter(function (m) { return m.content; });
   while (msgs.length && msgs[0].role !== 'user') msgs.shift();
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw new Error('Mesej kosong.');
+  return msgs;
+}
+
+function chat_(p) {
+  if (!aiReady_()) return null; // laman akan guna FAQ terbina
+  rateLimit_('chat', 40);
+  var msgs = cleanMsgs_(p);
   var system = knowledge_() + (p.cart ? '\n\nTROLI PELANGGAN SEKARANG: ' + String(p.cart).slice(0, 500) : '');
-  var tools = [{
-    name: 'semak_pesanan',
-    description: 'Semak status pesanan pelanggan. Perlukan ID pesanan (contoh SR-270115-AB12) dan no. telefon yang digunakan semasa tempahan.',
-    input_schema: { type: 'object', properties: { order_id: { type: 'string' }, phone: { type: 'string' } }, required: ['order_id', 'phone'], additionalProperties: false },
-    strict: true
-  }];
-  for (var round = 0; round < 3; round++) {
-    var r = claude_({ max_tokens: 2000, system: system, messages: msgs, tools: tools, output_config: { effort: 'low' } });
-    if (r.stop_reason === 'refusal') return { reply: 'Maaf, saya tidak dapat membantu soalan itu. Sila hubungi kami terus.' };
-    if (r.stop_reason !== 'tool_use') {
-      var text = (r.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n').trim();
-      return { reply: text || 'Maaf, cuba tanya sekali lagi.' };
-    }
-    msgs.push({ role: 'assistant', content: r.content });
-    var results = r.content.filter(function (b) { return b.type === 'tool_use'; }).map(function (b) {
-      var out;
-      try {
-        var o = API.trackOrder({ orderId: b.input.order_id, phone: b.input.phone });
-        out = JSON.stringify({ id: o.id, status: o.status, items: o.items, jumlah: o.totals.all, resit_diterima: o.receipt, tracking: o.tracking, kelulusan_draf: o.approval });
-      } catch (e) { out = 'Ralat: ' + e.message; }
-      return { type: 'tool_result', tool_use_id: b.id, content: out };
-    });
-    msgs.push({ role: 'user', content: results });
-  }
-  return { reply: 'Maaf, sila cuba lagi atau semak di halaman Jejak pesanan.' };
+  return { reply: aiProvider_() === 'claude' ? chatClaude_(system, msgs) : chatGemini_(system, msgs) };
 }
 
 function checkPhoto_(p) {
+  if (!aiPhotoOn_()) return null;
   rateLimit_('photo', 60);
   if (!p.image || p.image.length > 2 * 1024 * 1024) throw new Error('Imej tidak sah.');
-  var r = claude_({
-    max_tokens: 1500,
-    output_config: {
-      effort: 'low',
-      format: { type: 'json_schema', schema: {
-        type: 'object', additionalProperties: false, required: ['verdict', 'reasons'],
-        properties: { verdict: { type: 'string', enum: ['lulus', 'amaran', 'ditolak'] }, reasons: { type: 'array', items: { type: 'string' } } } } }
-    },
-    messages: [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.image } },
-      { type: 'text', text: 'Gambar ini dimuat naik oleh pelanggan untuk dicetak sebagai muka (dipotong bulat) pada sampul duit raya.\n' +
-        'Nilai dan pulangkan JSON:\n' +
-        '- "ditolak" jika: tiada muka manusia yang jelas; atau kandungan tidak sesuai (lucah, ganas, kebencian, logo/jenama berhak cipta sebagai subjek utama); atau gambar ialah screenshot dokumen/teks.\n' +
-        '- "amaran" jika: muka tidak penuh (terpotong, menoleh jauh, terlindung), terlalu jauh/kecil, kabur, terlalu gelap, atau warna kuat oren/kuning akibat filter.\n' +
-        '- "lulus" jika memenuhi syarat.\n' +
-        'Haiwan peliharaan dibenarkan sebagai subjek (amaran jika tidak jelas). "reasons": 0–3 sebab ringkas dalam Bahasa Melayu untuk pelanggan; kosong jika lulus.' }
-    ] }]
-  });
-  if (r.stop_reason === 'refusal') return { verdict: 'ditolak', reasons: ['Gambar ini tidak dapat diterima.'] };
-  var t = (r.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
-  try {
-    var j = JSON.parse(t);
-    return { verdict: ['lulus', 'amaran', 'ditolak'].indexOf(j.verdict) >= 0 ? j.verdict : 'amaran', reasons: (j.reasons || []).slice(0, 3).map(String) };
-  } catch (e) { return { verdict: 'amaran', reasons: ['Semakan automatik tidak pasti; pereka akan menyemak gambar ini.'] }; }
+  var j = aiProvider_() === 'claude' ? photoClaude_(p.image) : photoGemini_(p.image);
+  if (!j) return { verdict: 'amaran', reasons: ['Semakan automatik tidak pasti; pereka akan menyemak gambar ini.'] };
+  return { verdict: ['lulus', 'amaran', 'ditolak'].indexOf(j.verdict) >= 0 ? j.verdict : 'amaran', reasons: (j.reasons || []).slice(0, 3).map(String) };
 }
 
-function testClaude() {
-  var r = chat_({ messages: [{ role: 'user', content: 'Berapa harga pakej A?' }] });
-  SpreadsheetApp.getUi().alert('Jawapan chatbot:\n\n' + r.reply);
+// ---------- Gemini ----------
+function gemini_(body) {
+  var model = prop_('GEMINI_MODEL') || AI_DEFAULTS.GEMINI_MODEL;
+  return fetchJson_('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
+    { 'x-goog-api-key': prop_('GEMINI_API_KEY') }, body);
+}
+
+function chatGemini_(system, msgs) {
+  var contents = msgs.map(function (m) { return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; });
+  var tools = [{ functionDeclarations: [{ name: 'semak_pesanan', description: TOOL_DESC,
+    parameters: { type: 'OBJECT', properties: { order_id: { type: 'STRING' }, phone: { type: 'STRING' } }, required: ['order_id', 'phone'] } }] }];
+  for (var round = 0; round < 3; round++) {
+    var r = gemini_({ systemInstruction: { parts: [{ text: system }] }, contents: contents, tools: tools, generationConfig: { maxOutputTokens: 2048 } });
+    var cand = r.candidates && r.candidates[0];
+    if (!cand || !cand.content || (r.promptFeedback && r.promptFeedback.blockReason)) return 'Maaf, saya tidak dapat membantu soalan itu. Sila hubungi kami terus.';
+    var parts = cand.content.parts || [];
+    var calls = parts.filter(function (x) { return x.functionCall; });
+    if (!calls.length) {
+      var text = parts.filter(function (x) { return x.text && !x.thought; }).map(function (x) { return x.text; }).join('').trim();
+      return text || 'Maaf, cuba tanya sekali lagi.';
+    }
+    contents.push(cand.content); // simpan seperti diterima (termasuk thoughtSignature)
+    contents.push({ role: 'user', parts: calls.map(function (x) {
+      var a = x.functionCall.args || {};
+      return { functionResponse: { name: x.functionCall.name, response: { result: semakPesanan_(a.order_id, a.phone) } } };
+    }) });
+  }
+  return 'Maaf, sila cuba lagi atau semak di halaman Jejak pesanan.';
+}
+
+function photoGemini_(image) {
+  var r = gemini_({
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: image } }, { text: PHOTO_PROMPT }] }],
+    generationConfig: { maxOutputTokens: 1024, responseMimeType: 'application/json', responseSchema: {
+      type: 'OBJECT', required: ['verdict', 'reasons'],
+      properties: { verdict: { type: 'STRING', enum: ['lulus', 'amaran', 'ditolak'] }, reasons: { type: 'ARRAY', items: { type: 'STRING' } } } } }
+  });
+  if (r.promptFeedback && r.promptFeedback.blockReason) return { verdict: 'ditolak', reasons: ['Gambar ini tidak dapat diterima.'] };
+  var cand = r.candidates && r.candidates[0];
+  if (cand && cand.finishReason === 'SAFETY') return { verdict: 'ditolak', reasons: ['Gambar ini tidak dapat diterima.'] };
+  try { return JSON.parse((cand.content.parts || []).filter(function (x) { return x.text && !x.thought; }).map(function (x) { return x.text; }).join('')); } catch (e) { return null; }
+}
+
+// ---------- Claude ----------
+function claude_(body) {
+  body.model = prop_('CLAUDE_MODEL') || AI_DEFAULTS.CLAUDE_MODEL;
+  var headers = { 'x-api-key': prop_('CLAUDE_API_KEY'), 'anthropic-version': '2026-10-21' };
+  // Fallback automatik jika model utama menolak permintaan (model yang menyokongnya sahaja)
+  if (/^claude-(opus-5-5|sonnet-5-5|fable-5)/.test(body.model)) {
+    headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+    body.fallbacks = 'default';
+  }
+  return fetchJson_('https://api.anthropic.com/v1/messages', headers, body);
+}
+
+function chatClaude_(system, msgs) {
+  var tools = [{ name: 'semak_pesanan', description: TOOL_DESC, strict: true,
+    input_schema: { type: 'object', properties: { order_id: { type: 'string' }, phone: { type: 'string' } }, required: ['order_id', 'phone'], additionalProperties: false } }];
+  for (var round = 0; round < 3; round++) {
+    var r = claude_({ max_tokens: 2000, system: system, messages: msgs, tools: tools, output_config: { effort: 'low' } });
+    if (r.stop_reason === 'refusal') return 'Maaf, saya tidak dapat membantu soalan itu. Sila hubungi kami terus.';
+    if (r.stop_reason !== 'tool_use') {
+      var text = (r.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n').trim();
+      return text || 'Maaf, cuba tanya sekali lagi.';
+    }
+    msgs.push({ role: 'assistant', content: r.content });
+    msgs.push({ role: 'user', content: r.content.filter(function (b) { return b.type === 'tool_use'; }).map(function (b) {
+      return { type: 'tool_result', tool_use_id: b.id, content: semakPesanan_(b.input.order_id, b.input.phone) };
+    }) });
+  }
+  return 'Maaf, sila cuba lagi atau semak di halaman Jejak pesanan.';
+}
+
+function photoClaude_(image) {
+  var r = claude_({
+    max_tokens: 1500,
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: {
+      type: 'object', additionalProperties: false, required: ['verdict', 'reasons'],
+      properties: { verdict: { type: 'string', enum: ['lulus', 'amaran', 'ditolak'] }, reasons: { type: 'array', items: { type: 'string' } } } } } },
+    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: PHOTO_PROMPT }] }]
+  });
+  if (r.stop_reason === 'refusal') return { verdict: 'ditolak', reasons: ['Gambar ini tidak dapat diterima.'] };
+  try { return JSON.parse((r.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('')); } catch (e) { return null; }
+}
+
+// ---------- menu tetapan AI (dalam Sheet) ----------
+function promptProp_(key, title, hint) {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt(title, hint + (prop_(key) ? '\n\n(Sudah ditetapkan. Kosongkan & tekan OK untuk kekal.)' : ''), ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return false;
+  var v = r.getResponseText().trim();
+  if (v) PropertiesService.getScriptProperties().setProperty(key, v);
+  return true;
+}
+function menuGemini() {
+  if (promptProp_('GEMINI_API_KEY', 'Kunci Gemini API', 'Tampal kunci dari https://aistudio.google.com/apikey')) {
+    PropertiesService.getScriptProperties().setProperty('AI_PROVIDER', 'gemini');
+    SpreadsheetApp.getUi().alert('Disimpan. Chatbot kini guna Gemini. Uji dengan menu "Uji sambungan AI".');
+  }
+}
+function menuClaude() {
+  if (promptProp_('CLAUDE_API_KEY', 'Kunci Claude API', 'Tampal kunci dari https://console.anthropic.com (Settings > API Keys)')) {
+    PropertiesService.getScriptProperties().setProperty('AI_PROVIDER', 'claude');
+    SpreadsheetApp.getUi().alert('Disimpan. Chatbot kini guna Claude. Uji dengan menu "Uji sambungan AI".');
+  }
+}
+function menuModel() {
+  var k = aiProvider_() === 'claude' ? 'CLAUDE_MODEL' : 'GEMINI_MODEL';
+  promptProp_(k, 'Nama model (' + aiProvider_() + ')', 'Sekarang: ' + (prop_(k) || AI_DEFAULTS[k] + ' (lalai)'));
+}
+function menuPhotoToggle() {
+  var on = prop_('AI_SEMAK_GAMBAR').toUpperCase() === 'YA';
+  var ui = SpreadsheetApp.getUi();
+  var msg = on ? 'Semakan gambar AI sedang HIDUP. Matikan?' :
+    'Hidupkan semakan gambar AI?\n\nGambar pelanggan (versi kecil) akan dihantar ke ' + aiProvider_() + ' untuk disemak.' +
+    (aiProvider_() === 'gemini' ? '\n\nPERHATIAN: pada tier PERCUMA Gemini, Google boleh menggunakan data yang dihantar untuk menambah baik produk mereka. Aktifkan billing di AI Studio sebelum hidupkan untuk gambar pelanggan.' : '');
+  if (ui.alert(msg, ui.ButtonSet.YES_NO) === ui.Button.YES) {
+    PropertiesService.getScriptProperties().setProperty('AI_SEMAK_GAMBAR', on ? 'TIDAK' : 'YA');
+    ui.alert('Semakan gambar AI kini ' + (on ? 'DIMATIKAN' : 'DIHIDUPKAN') + '.');
+  }
+}
+function testAI() {
+  var ui = SpreadsheetApp.getUi();
+  if (!aiReady_()) return ui.alert('Kunci API untuk ' + aiProvider_() + ' belum ditetapkan.');
+  try {
+    var r = chat_({ messages: [{ role: 'user', content: 'Berapa harga pakej A?' }] });
+    ui.alert('Penyedia: ' + aiProvider_() + '\nModel: ' + (prop_(aiProvider_() === 'claude' ? 'CLAUDE_MODEL' : 'GEMINI_MODEL') || 'lalai') +
+      '\nSemakan gambar: ' + (aiPhotoOn_() ? 'HIDUP' : 'MATI') + '\n\nJawapan chatbot:\n' + r.reply);
+  } catch (e) {
+    ui.alert('Gagal: ' + e.message + (aiProvider_() === 'gemini' ? '\n\nJika model tidak dijumpai, guna menu "Senarai model Gemini" dan tukar nama model.' : ''));
+  }
+}
+function listGeminiModels() {
+  var ui = SpreadsheetApp.getUi();
+  if (!prop_('GEMINI_API_KEY')) return ui.alert('Tetapkan kunci Gemini dahulu.');
+  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', { headers: { 'x-goog-api-key': prop_('GEMINI_API_KEY') }, muteHttpExceptions: true });
+  var out = JSON.parse(res.getContentText() || '{}');
+  if (!out.models) return ui.alert('Gagal: ' + res.getContentText().slice(0, 300));
+  var names = out.models.filter(function (m) { return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /flash/.test(m.name); })
+    .map(function (m) { return m.name.replace('models/', ''); });
+  ui.alert('Model Gemini "flash" yang tersedia:\n\n' + names.join('\n') + '\n\nTukar melalui menu "Tukar model AI".');
 }
 
 // =============================================================== HELPERS

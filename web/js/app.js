@@ -14,7 +14,7 @@ const store = {
 };
 
 // ---------------- keadaan ----------------
-export const CFG = { packages: PACKAGES, postage: { ...POSTAGE }, settings: { ...SETTINGS }, faq: FAQ };
+export const CFG = { packages: PACKAGES, postage: { ...POSTAGE }, settings: { ...SETTINGS }, faq: FAQ, ai: { chat: false, photo: false } };
 const S = {
   pk: 'A', vi: 0, qty: 15, color: 0, two: false, color2: 1, n1: 8,
   photos: [], sel: 0, idx: 0, editing: null, seed: 7,
@@ -48,6 +48,7 @@ async function loadConfig() {
     if (c.postage) Object.assign(CFG.postage, c.postage);
     if (c.settings) Object.assign(CFG.settings, c.settings);
     if (c.faq?.length) CFG.faq = c.faq;
+    if (c.ai) CFG.ai = c.ai;
   } catch (e) { console.warn('Config:', e.message); }
 }
 
@@ -216,9 +217,9 @@ async function addFiles(files) {
     try { li = await loadImage(file); } catch { rej.push(`${file.name}: gambar rosak atau tidak dapat dibuka.`); continue; }
     const { items } = checkImage(li.img);
     if (items.some((m) => m.level === 'error')) { URL.revokeObjectURL(li.url); rej.push(`${file.name}: ${items.filter((m) => m.level === 'error').map((m) => m.msg).join(' ')}`); continue; }
-    const p = { id: uid(), file, img: li.img, url: li.url, z: 1, x: 0, y: -0.05, items, level: items.length ? 'warn' : 'ok', ai: DEMO ? 'off' : 'pending' };
+    const p = { id: uid(), file, img: li.img, url: li.url, z: 1, x: 0, y: -0.05, items, level: items.length ? 'warn' : 'ok', ai: CFG.ai.photo ? 'pending' : 'off' };
     S.photos.push(p);
-    if (!DEMO) aiCheck(p);
+    if (CFG.ai.photo) aiCheck(p);
   }
   $('#rejects').innerHTML = rej.map((r) => `<li>${esc(r)}</li>`).join('');
   renderPhotos(); update();

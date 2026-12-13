@@ -43,7 +43,7 @@ async function send(text) {
   history.push({ role: 'user', content: text });
   const typing = add('bot', 'Sedang menaip…'); typing.classList.add('typing');
   let reply = null;
-  if (!DEMO) {
+  if (!DEMO && ctx.CFG.ai.chat) {
     try {
       const r = await call('chat', { messages: history.slice(-12), cart: ctx.cartSummary() });
       reply = r?.reply || null;

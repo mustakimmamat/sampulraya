@@ -1,0 +1,18 @@
+{
+  "name": "sampulraya",
+  "private": true,
+  "type": "module",
+  "description": "Platform tempahan Sampul Raya Custom (laman web + Google Sheet / Apps Script)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "login": "clasp login",
+    "setup": "node scripts/setup.mjs",
+    "push": "clasp push -f",
+    "deploy": "node scripts/deploy.mjs",
+    "open": "clasp open-container",
+    "dev": "node scripts/serve.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1"
+  }
+}
