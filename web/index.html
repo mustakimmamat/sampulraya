@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sampul Raya Custom | Miracle_aart</title>
+<meta name="description" content="Tempah sampul raya custom dengan gambar muka anda. Pilih pakej, muat naik gambar, lihat pratonton design dan jejak pesanan.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@500;600;700&family=Gochi+Hand&family=Nunito:wght@400;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#utama"><span class="logo">SR</span><span><b>Sampul Raya Custom</b><small>by Miracle_aart</small></span></a>
+    <nav>
+      <a href="#utama" data-nav="utama">Utama</a>
+      <a href="#tempah" data-nav="tempah">Tempah</a>
+      <a href="#troli" data-nav="troli">Troli <span id="cartCount" class="pill">0</span></a>
+      <a href="#jejak" data-nav="jejak">Jejak pesanan</a>
+    </nav>
+  </div>
+</header>
+<div id="demoBar" class="demo" hidden>Mod demo: backend Google Sheet belum disambung. Pesanan hanya disimpan dalam browser ini.</div>
+<div id="closedBar" class="closed" hidden></div>
+
+<main>
+<!-- ===================== UTAMA ===================== -->
+<section id="v-utama" class="view">
+  <div class="hero">
+    <div class="wrap hero-in">
+      <div class="hero-text">
+        <h1>Sampul raya dengan muka si kecil anda</h1>
+        <p class="lead">Pilih design, muat naik gambar, dan lihat sendiri rupa sampul sebelum tempah. Siap dalam 2–3 minggu, pos ke seluruh Malaysia.</p>
+        <div class="cta-row">
+          <a class="btn big" href="#tempah">Mula reka sampul</a>
+          <a class="btn ghost" href="#pakej">Lihat harga</a>
+        </div>
+        <div id="countdown" class="countdown"></div>
+      </div>
+      <div class="fan" aria-hidden="true">
+        <canvas class="sampul f1" data-demo="grid"></canvas>
+        <canvas class="sampul f2" data-demo="kuih"></canvas>
+        <canvas class="sampul f3" data-demo="doodle"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" id="pakej">
+    <h2>Pakej & harga 2026</h2>
+    <p class="sub">Minimum 15 pcs. Harga tidak termasuk postage.</p>
+    <div id="pkgCards" class="pkg-cards"></div>
+  </div>
+
+  <div class="band">
+    <div class="wrap">
+      <h2>Cara order</h2>
+      <ol class="steps">
+        <li><b>Pilih pakej</b><span>Design, warna & kuantiti</span></li>
+        <li><b>Hantar gambar</b><span>Muat naik terus di laman ini</span></li>
+        <li><b>Buat bayaran</b><span>Pindahan bank / DuitNow, upload resit</span></li>
+        <li><b>Progres 2–3 minggu</b><span>Draf dihantar untuk anda luluskan</span></li>
+        <li><b>Setiap progres dikemas kini</b><span>Semak di Jejak Pesanan</span></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <h2>Format gambar yang diterima</h2>
+    <div class="rules">
+      <figure><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="#f3d2b5"/><path d="M18 52a42 42 0 0 1 84 0c-10-14-26-20-42-20s-32 6-42 20z" fill="#4a3428"/><circle cx="45" cy="62" r="5" fill="#3a2a22"/><circle cx="75" cy="62" r="5" fill="#3a2a22"/><path d="M46 80q14 12 28 0" stroke="#c4574a" stroke-width="4" fill="none" stroke-linecap="round"/></svg><figcaption><b>Muka penuh</b>Nampak kedua-dua mata, tidak terlindung</figcaption></figure>
+      <figure><svg viewBox="0 0 120 120"><rect x="14" y="14" width="92" height="92" rx="14" fill="#e9eef0"/><circle cx="60" cy="62" r="34" fill="#f3d2b5"/><circle cx="49" cy="60" r="4" fill="#3a2a22"/><circle cx="71" cy="60" r="4" fill="#3a2a22"/><path d="M50 76q10 8 20 0" stroke="#c4574a" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg><figcaption><b>Gambar dekat & tak pecah</b>Minimum 600px, tidak kabur</figcaption></figure>
+      <figure><svg viewBox="0 0 120 120"><rect x="14" y="14" width="44" height="92" rx="12" fill="#cfd8dc"/><rect x="62" y="14" width="44" height="92" rx="12" fill="#f0a347"/><path d="M70 50l28 28M98 50l-28 28" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M24 62l9 9 17-20" stroke="#4c8b4a" stroke-width="7" fill="none" stroke-linecap="round"/></svg><figcaption><b>Warna neutral</b>Tiada filter oren atau kuning</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="wrap post">
+    <h2>Postage</h2>
+    <div class="post-row">
+      <div><span>Semenanjung</span><b id="postSem">RM7</b></div>
+      <div><span>Sabah & Sarawak</span><b id="postSS">RM14</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TEMPAH ===================== -->
+<section id="v-tempah" class="view" hidden>
+  <div class="wrap tempah">
+    <aside class="preview">
+      <div class="pv-card">
+        <canvas id="pv" class="sampul pv-canvas" title="Seret untuk alih kedudukan muka"></canvas>
+        <div class="pv-nav">
+          <button class="btn sm ghost" id="pvPrev" aria-label="Sampul sebelum">‹</button>
+          <span id="pvLabel">Sampul 1 / 15</span>
+          <button class="btn sm ghost" id="pvNext" aria-label="Sampul seterusnya">›</button>
+        </div>
+        <div id="adjust" class="adjust" hidden>
+          <div id="adjustFaces" class="chips"></div>
+          <label>Zum <input type="range" id="zoom" min="1" max="3" step="0.05" value="1"></label>
+          <p class="hint">Seret pada pratonton untuk mengalih muka. Pratonton ini anggaran; design akhir dikemas oleh pereka.</p>
+        </div>
+      </div>
+    </aside>
+
+    <div class="form">
+      <h1 id="editTitle">Reka sampul anda</h1>
+
+      <fieldset>
+        <legend><span class="n">1</span> Pilih pakej</legend>
+        <div id="pkgPick" class="pick"></div>
+        <div id="varPick" class="pick small"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">2</span> Kuantiti</legend>
+        <div id="qtyPick" class="pick small"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="n">3</span> <span id="colorLegend">Warna</span></legend>
+        <div id="colorPick" class="swatches"></div>
+        <div id="twoBox">
+          <label class="check"><input type="checkbox" id="twoColor"> Saya mahu 2 warna / corak dalam order ini</label>
+          <div id="twoOpts" hidden>
+            <p class="hint">Warna kedua:</p>
+            <div id="colorPick2" class="swatches"></div>
+            <div class="split">
+              <label>Warna 1 <input type="number" id="n1" min="1" value="8" inputmode="numeric"></label>
+              <span>+</span>
+              <label>Warna 2 <output id="n2">7</output></label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset id="photoSet">
+        <legend><span class="n">4</span> Gambar muka <small id="faceRule"></small></legend>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <b>Pilih atau seret gambar ke sini</b>
+          <span>JPG / PNG / WEBP · maks 10MB · muka penuh, dekat, warna neutral</span>
+        </label>
+        <ul id="rejects" class="rejects"></ul>
+        <ul id="photoList" class="photos"></ul>
+      </fieldset>
+
+      <fieldset id="nameSet" hidden>
+        <legend><span class="n" id="nameNum">5</span> <span id="nameLegend">Nama</span></legend>
+        <textarea id="names" rows="4" placeholder="Satu nama setiap baris"></textarea>
+        <p class="hint" id="nameHint"></p>
+      </fieldset>
+
+      <div class="sum">
+        <div><span id="sumLabel"></span><b id="sumPrice">RM0</b></div>
+        <ul id="errs" class="errs"></ul>
+        <button class="btn big" id="addCart">Tambah ke troli</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== TROLI ===================== -->
+<section id="v-troli" class="view" hidden>
+  <div class="wrap troli">
+    <div>
+      <h1>Troli</h1>
+      <ul id="cartList" class="cart"></ul>
+      <p id="cartEmpty" class="empty">Troli kosong. <a href="#tempah">Mula reka sampul</a></p>
+    </div>
+    <form id="checkout" class="checkout" novalidate>
+      <h2>Butiran penghantaran</h2>
+      <label>Nama penuh <input name="name" required autocomplete="name"></label>
+      <label>No. telefon (WhatsApp) <input name="phone" required inputmode="tel" autocomplete="tel" placeholder="0123456789"></label>
+      <label>E-mel <small>(pilihan, untuk notifikasi status)</small> <input name="email" type="email" autocomplete="email"></label>
+      <label>Alamat <textarea name="address" rows="3" required autocomplete="street-address"></textarea></label>
+      <div class="two">
+        <label>Poskod <input name="postcode" required inputmode="numeric" maxlength="5" autocomplete="postal-code"></label>
+        <label>Negeri <select name="state" id="state" required></select></label>
+      </div>
+      <label>Catatan <small>(pilihan)</small> <textarea name="note" rows="2"></textarea></label>
+
+      <div class="totals">
+        <div><span>Subtotal</span><b id="tSub">RM0</b></div>
+        <div><span>Postage <small id="tRegion"></small></span><b id="tPost">RM0</b></div>
+        <div class="grand"><span>Jumlah</span><b id="tAll">RM0</b></div>
+      </div>
+
+      <div class="pay">
+        <h3>Bayaran</h3>
+        <div id="payInfo"></div>
+        <label>Resit bayaran <small>(boleh upload sekarang atau kemudian di Jejak Pesanan)</small>
+          <input type="file" id="receipt" accept="image/jpeg,image/png,application/pdf"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="consent" required> Saya mengesahkan gambar yang dihantar adalah milik saya atau dengan izin, dan bersetuju gambar digunakan untuk tempahan ini sahaja.</label>
+      <ul id="coErrs" class="errs"></ul>
+      <button class="btn big" id="placeOrder">Hantar tempahan</button>
+    </form>
+  </div>
+</section>
+
+<!-- ===================== SIAP ===================== -->
+<section id="v-siap" class="view" hidden>
+  <div class="wrap done">
+    <h1>Terima kasih! Tempahan diterima</h1>
+    <p>ID pesanan anda:</p>
+    <p class="oid"><b id="doneId"></b> <button class="btn sm ghost" id="copyId">Salin</button></p>
+    <div id="donePay"></div>
+    <p>Simpan ID ini. Gunakan ID & no. telefon untuk menjejak progres di <a href="#jejak">Jejak pesanan</a>.</p>
+  </div>
+</section>
+
+<!-- ===================== JEJAK ===================== -->
+<section id="v-jejak" class="view" hidden>
+  <div class="wrap jejak">
+    <h1>Jejak pesanan</h1>
+    <form id="trackForm" class="track-form">
+      <label>ID pesanan <input name="orderId" required placeholder="SR-270115-AB12"></label>
+      <label>No. telefon <input name="phone" required inputmode="tel"></label>
+      <button class="btn">Semak</button>
+    </form>
+    <p id="trackErr" class="err-msg" hidden></p>
+    <div id="trackOut"></div>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>© Miracle_aart · Sampul Raya Custom</span>
+    <span id="footWa"></span>
+  </div>
+</footer>
+
+<!-- Overlay progres -->
+<div id="busy" class="busy" hidden><div class="busy-box"><b id="busyMsg">Menghantar…</b><div class="prog"><i id="busyBar"></i></div></div></div>
+
+<!-- Chatbot -->
+<button id="chatBtn" class="chat-btn" aria-label="Tanya pembantu">Tanya kami</button>
+<div id="chat" class="chat" hidden role="dialog" aria-label="Pembantu sampul raya">
+  <div class="chat-head"><b>Pembantu Sampul Raya</b><button id="chatClose" aria-label="Tutup">×</button></div>
+  <div id="chatLog" class="chat-log"></div>
+  <div id="chatChips" class="chips"></div>
+  <form id="chatForm" class="chat-form"><input id="chatIn" autocomplete="off" placeholder="Tulis soalan anda…" maxlength="500"><button class="btn sm">Hantar</button></form>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
